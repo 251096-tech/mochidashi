@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0">
+<title>せおって、たしかめる。防災リュック重さゲーム</title>
+<meta name="description" content="非常持出袋に荷物を詰めて、自分が持ち歩ける適切な重さをゲーム感覚で学ぶアプリ">
+
+<!-- Tailwind CSS CDN -->
+<script src="https://cdn.tailwindcss.com"></script>
+
+<!-- Google Fonts: 丸ゴシック系で「ポップで親しみやすい」UIデザイン -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --color-sky: #EAF6FF;
+    --color-sand: #FFF4DD;
+    --color-coral: #FF7A59;
+    --color-coral-dark: #E85F3D;
+    --color-green: #43B383;
+    --color-green-bg: #E3F7EE;
+    --color-yellow: #FFB93C;
+    --color-yellow-bg: #FFF3DC;
+    --color-red: #FF5A5A;
+    --color-red-bg: #FFE7E7;
+    --color-ink: #33394A;
+    --color-ink-soft: #767F92;
+    --color-paper: #FFFFFF;
+    --color-line: #E7E2D6;
+    --radius-xl: 28px;
+    --radius-lg: 22px;
+    --radius-md: 16px;
+    --radius-sm: 10px;
+    --shadow-soft: 0 8px 24px -8px rgba(51,57,74,0.18);
+    --shadow-pop: 0 4px 0 0 rgba(0,0,0,0.08);
+  }
+
+  * { -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    background:
+      radial-gradient(1200px 500px at 50% -100px, var(--color-sky) 0%, transparent 60%),
+      linear-gradient(180deg, var(--color-sky) 0%, var(--color-sand) 55%, var(--color-sand) 100%);
+    background-attachment: fixed;
+    color: var(--color-ink);
+    font-family: "M PLUS Rounded 1c", "Zen Maru Gothic", sans-serif;
+    min-height: 100vh;
+  }
+
+  .font-display { font-family: "Zen Maru Gothic", "M PLUS Rounded 1c", sans-serif; }
+
+  .card {
+    background: var(--color-paper);
+    border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-soft);
+    border: 1px solid rgba(255,255,255,0.6);
+  }
+
+  .btn-pop {
+    border-radius: 999px;
+    font-weight: 700;
+    transition: transform .12s ease, box-shadow .12s ease, background .2s ease;
+    box-shadow: var(--shadow-pop);
+  }
+  .btn-pop:active { transform: translateY(3px); box-shadow: 0 1px 0 0 rgba(0,0,0,0.08); }
+
+  .pill {
+    border: 2px solid var(--color-line);
+    border-radius: 999px;
+    padding: .5rem 1rem;
+    font-weight: 700;
+    font-size: .85rem;
+    color: var(--color-ink-soft);
+    background: #fff;
+    transition: all .15s ease;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  .pill.is-active {
+    background: var(--color-coral);
+    border-color: var(--color-coral);
+    color: #fff;
+    box-shadow: 0 4px 10px -2px rgba(255,122,89,0.55);
+  }
+
+  .carrier-tab {
+    border: 2px solid var(--color-line);
+    border-radius: 999px;
+    padding: .45rem .9rem;
+    font-weight: 800;
+    font-size: .78rem;
+    color: var(--color-ink-soft);
+    background: #fff;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: all .15s ease;
+    flex-shrink: 0;
+  }
+  .carrier-tab.is-active {
+    background: var(--color-ink);
+    border-color: var(--color-ink);
+    color: #fff;
+  }
+
+  #character { transform-origin: 50% 95%; }
+  .face-a, .face-b, .face-c { display: none; }
+  #characterStage.state-a .face-a { display: inline; }
+  #characterStage.state-b .face-b { display: inline; }
+  #characterStage.state-c .face-c { display: inline; }
+
+  @keyframes breathe {
+    0%, 100% { transform: scaleY(1); }
+    50% { transform: scaleY(1.025); }
+  }
+  #characterStage.state-a #character { animation: breathe 3.6s ease-in-out infinite; }
+
+  @keyframes swayGentle {
+    0%, 100% { transform: rotate(-3deg); }
+    50% { transform: rotate(3deg); }
+  }
+  #characterStage.state-b #character { animation: swayGentle 1.6s ease-in-out infinite; }
+
+  @keyframes swayFast {
+    0%, 100% { transform: rotate(-5deg) translateX(-1px); }
+    50% { transform: rotate(5deg) translateX(1px); }
+  }
+  #characterStage.state-c #character { animation: swayFast .28s ease-in-out infinite; }
+
+  .speech-bubble {
+    position: relative;
+    transition: background .3s ease, border-color .3s ease;
+  }
+  .speech-bubble::after {
+    content: "";
+    position: absolute;
+    bottom: -9px; left: 50%;
+    transform: translateX(-50%);
+    width: 18px; height: 18px;
+    background: inherit;
+    border-bottom: inherit;
+    border-right: inherit;
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+  }
+
+  .item-card {
+    position: relative;
+    background: #fff;
+    border: 2px solid var(--color-line);
+    border-radius: var(--radius-lg);
+    user-select: none;
+    transition: box-shadow .15s ease, transform .15s ease, border-color .15s ease;
+  }
+  .item-card:hover { border-color: var(--color-coral); }
+
+  .info-badge {
+    position: absolute; top: 4px; right: 4px;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--color-ink); color: #fff;
+    font-size: 11px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; z-index: 2;
+  }
+
+  /* タブを小さく(0.8倍程度)変更 */
+  .tab-btn {
+    font-weight: 800;
+    font-size: .72rem;
+    padding: .35rem .65rem;
+    border-radius: 999px;
+    color: var(--color-ink-soft);
+    background: #fff;
+    border: 2px solid var(--color-line);
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .tab-btn.is-active {
+    color: #fff;
+    border-color: var(--color-coral);
+    background: var(--color-coral);
+  }
+
+  /* 印刷専用スタイル */
+  @media print {
+    body * { visibility: hidden; }
+    #printArea, #printArea * { visibility: visible; }
+    #printArea {
+      display: block !important;
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%;
+      padding: 20px;
+      background: #fff;
+      color: #000;
+    }
+    .no-print { display: none !important; }
+    @page { size: A4; margin: 12mm; }
+  }
+</style>
+</head>
+<body class="pb-16">
+
+<!-- ============================================================
+     【追加】スクロール追従型の持ち出し状況ヘッダー
+============================================================ -->
+<div id="stickyHeader" class="fixed top-0 left-0 w-full bg-white/95 backdrop-blur-sm border-b-2 border-[color:var(--color-line)] shadow-sm z-40 transform -translate-y-full transition-transform duration-300 no-print px-4 py-3 flex items-center justify-between">
+  <div class="flex items-center gap-2">
+    <span class="text-xl">🎒</span>
+    <div class="flex flex-col">
+      <span class="text-[10px] text-[color:var(--color-ink-soft)] font-bold leading-none mb-0.5">現在準備中</span>
+      <span id="stickyCarrierName" class="text-xs font-black text-[color:var(--color-ink)] leading-none">持ち運び人 1</span>
+    </div>
+  </div>
+  <div class="flex items-center gap-3">
+    <span id="stickyStatusBadge" class="text-[10px] font-bold px-2.5 py-1 rounded-full text-white" style="background:var(--color-green);">適正</span>
+    <div class="text-right leading-none">
+      <span id="stickyTotalKg" class="font-display font-black text-xl text-[color:var(--color-ink)]">0.00</span>
+      <span class="text-[10px] font-bold text-[color:var(--color-ink-soft)] ml-0.5">kg</span>
+    </div>
+  </div>
+</div>
+
+<!-- ============================================================
+     1. 初回入力モーダル（人数プルダウン＆特記事項）
+============================================================ -->
+<div id="familyModalOverlay" class="fixed inset-0 z-50 flex items-center justify-center p-4" style="background: rgba(51,57,74,0.65); backdrop-filter: blur(3px);">
+  <div class="card w-full max-w-md p-6" style="max-height: 92vh; overflow-y: auto;">
+    <p class="text-xs font-bold tracking-widest text-[color:var(--color-coral-dark)] mb-1">はじめに</p>
+    <h2 class="font-display text-xl font-black mb-2">持ち出し袋を持つ人数を教えてください</h2>
+    <p class="text-xs text-[color:var(--color-ink-soft)] mb-5 leading-relaxed">
+      実際にリュックを背負って避難する人数を選択してください。人数分の専用タブが作成されます。
+    </p>
+
+    <!-- 人数選択プルダウン -->
+    <div class="mb-5">
+      <label for="carrierCountSelect" class="block text-xs font-bold text-[color:var(--color-ink)] mb-2">
+        🎒 持ち出し袋を持つ人数
+      </label>
+      <select id="carrierCountSelect" class="w-full border-2 border-[color:var(--color-line)] rounded-2xl px-3 py-3 text-sm font-bold focus:outline-none focus:border-[color:var(--color-coral)] bg-white">
+        <option value="1">1名（自分のみ）</option>
+        <option value="2">2名</option>
+        <option value="3">3名</option>
+        <option value="4">4名</option>
+        <option value="5">5名</option>
+      </select>
+    </div>
+
+    <!-- 特記事項チェックボックス -->
+    <div class="pt-4 border-t border-[color:var(--color-line)]">
+      <p class="text-xs font-bold text-[color:var(--color-ink)] mb-3">当てはまるものがあればチェックしてください（おすすめ品を表示します）</p>
+      <div class="space-y-2.5">
+        <label class="flex items-center gap-2.5 text-sm font-bold cursor-pointer">
+          <input type="checkbox" id="noteInfant" class="w-4 h-4 accent-[color:var(--color-coral)]"> 👶 乳幼児がいる
+        </label>
+        <label class="flex items-center gap-2.5 text-sm font-bold cursor-pointer">
+          <input type="checkbox" id="noteElderly" class="w-4 h-4 accent-[color:var(--color-coral)]"> 🧓 高齢者がいる
+        </label>
+        <label class="flex items-center gap-2.5 text-sm font-bold cursor-pointer">
+          <input type="checkbox" id="noteChronic" class="w-4 h-4 accent-[color:var(--color-coral)]"> 💊 持病持ちがいる
+        </label>
+        <label class="flex items-center gap-2.5 text-sm font-bold cursor-pointer">
+          <input type="checkbox" id="notePet" class="w-4 h-4 accent-[color:var(--color-coral)]"> 🐾 ペットがいる
+        </label>
+        <label class="flex items-center gap-2.5 text-sm font-bold cursor-pointer">
+          <input type="checkbox" id="noteAllergy" class="w-4 h-4 accent-[color:var(--color-coral)]"> 🤧 アレルギー持ちがいる
+        </label>
+      </div>
+    </div>
+
+    <button id="startAppBtn" type="button" class="btn-pop w-full py-3.5 text-sm text-white mt-6" style="background: var(--color-coral);">
+      設定を確定してスタート ▶
+    </button>
+  </div>
+</div>
+
+<!-- ============================================================
+     メインアプリ領域
+============================================================ -->
+<div id="mainApp" class="max-w-md mx-auto px-4 pt-6">
+
+  <!-- ヘッダー -->
+  <header class="text-center mb-5">
+    <p class="text-xs font-bold tracking-widest text-[color:var(--color-coral-dark)] mb-1">BOSAI BAG CHECK</p>
+    <h1 class="font-display text-2xl font-black leading-snug">せおって、たしかめる。<br>防災リュック重さゲーム</h1>
+    <p class="text-xs mt-1.5 text-[color:var(--color-ink-soft)]">公的エビデンスに基づき自分に適した荷物量を診断しよう</p>
+  </header>
+
+  <!-- 1. 災害の種類の設定欄 -->
+  <section class="card p-4 mb-4">
+    <h2 class="font-display font-bold text-sm mb-2 flex items-center gap-1.5">
+      <span>🌏 想定される避難環境・災害の種類</span>
+    </h2>
+    <div class="space-y-2 text-xs">
+      <label class="flex items-start gap-2 p-2.5 rounded-xl border border-[color:var(--color-line)] cursor-pointer hover:bg-slate-50">
+        <input type="radio" name="disasterType" value="outdoor" checked class="mt-0.5 accent-[color:var(--color-coral)]">
+        <div>
+          <span class="font-bold text-[color:var(--color-ink)] block">1. 屋外避難</span>
+          <span class="text-[color:var(--color-ink-soft)] text-[11px] leading-relaxed block mt-0.5">
+            「地震等では車中泊を含め屋外での避難を余儀なくされる可能性があります」
+          </span>
+        </div>
+      </label>
+
+      <label class="flex items-start gap-2 p-2.5 rounded-xl border border-[color:var(--color-line)] cursor-pointer hover:bg-slate-50">
+        <input type="radio" name="disasterType" value="indoor" class="mt-0.5 accent-[color:var(--color-coral)]">
+        <div>
+          <span class="font-bold text-[color:var(--color-ink)] block">2. 屋内避難</span>
+          <span class="text-[color:var(--color-ink-soft)] text-[11px] leading-relaxed block mt-0.5">
+            「風水害では避難所といった屋内に寝泊まりすることが考えられます」
+          </span>
+        </div>
+      </label>
+
+      <label class="flex items-start gap-2 p-2.5 rounded-xl border border-[color:var(--color-line)] cursor-pointer hover:bg-slate-50">
+        <input type="radio" name="disasterType" value="tsunami" class="mt-0.5 accent-[color:var(--color-coral)]">
+        <div>
+          <span class="font-bold text-[color:var(--color-ink)] block">3. 緊急性の高い避難（津波等）</span>
+          <span class="text-[color:var(--color-ink-soft)] text-[11px] leading-relaxed block mt-0.5">
+            「津波など急いで避難する場合、中身は軽くしておいたほうがいいかもしれません」
+          </span>
+        </div>
+      </label>
+    </div>
+
+    <div id="tsunamiAdviceBanner" class="hidden mt-3 p-2.5 rounded-xl text-xs font-bold leading-relaxed border" style="background:var(--color-yellow-bg); border-color:var(--color-yellow); color:var(--color-ink);">
+      ⚡ 【アドバイス】津波等の緊急避難では走って逃げることが最優先です！目標重量を通常目安より大幅に減らし、命を守る最優先品に絞りましょう。
+    </div>
+  </section>
+
+  <!-- 2. 持ち運び人ごとのプロフィールタブ -->
+  <section class="card p-4 mb-4">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="font-display font-bold text-sm flex items-center gap-1.5">
+        <span>🧍 持ち運ぶ人のプロフィール設定</span>
+      </h2>
+    </div>
+
+    <!-- タブ切り替えボタン群 -->
+    <div id="carrierTabs" class="flex gap-2 mb-4 overflow-x-auto pb-1"></div>
+
+    <!-- 選択中のプロフィール入力フォーム -->
+    <div class="space-y-4 text-xs">
+      <div>
+        <p class="font-bold text-[color:var(--color-ink-soft)] mb-1.5">年齢区分</p>
+        <div class="flex gap-2" id="ageGroup">
+          <button type="button" class="pill flex-1" data-age="child">🧒 子ども</button>
+          <button type="button" class="pill flex-1" data-age="adult">🧑 大人</button>
+          <button type="button" class="pill flex-1" data-age="elderly">🧓 高齢者</button>
+        </div>
+      </div>
+
+      <div>
+        <p class="font-bold text-[color:var(--color-ink-soft)] mb-1.5">性別</p>
+        <div class="flex gap-2" id="genderGroup">
+          <button type="button" class="pill flex-1" data-gender="male">♂ 男性</button>
+          <button type="button" class="pill flex-1" data-gender="female">♀ 女性</button>
+        </div>
+      </div>
+
+      <div>
+        <label for="weightInput" class="font-bold text-[color:var(--color-ink-soft)] block mb-1">
+          体重（kg）※任意入力（より正確な目安を算出します）
+        </label>
+        <div class="flex items-center gap-2">
+          <input id="weightInput" type="number" inputmode="decimal" min="1" max="150" step="0.1" placeholder="未入力OK"
+            class="w-full border-2 border-[color:var(--color-line)] rounded-2xl px-3 py-2 text-sm font-bold focus:outline-none focus:border-[color:var(--color-coral)] bg-white">
+          <span class="font-bold text-sm text-[color:var(--color-ink-soft)]">kg</span>
+        </div>
+      </div>
+
+      <!-- 要求事項：筋力に自信があるかの質問（※重量計算には反映しない） -->
+      <div class="pt-2 border-t border-[color:var(--color-line)]">
+        <label for="muscleConfidence" class="font-bold text-[color:var(--color-ink-soft)] block mb-1">
+          筋力・体力に自信はありますか？
+        </label>
+        <select id="muscleConfidence" class="w-full border-2 border-[color:var(--color-line)] rounded-2xl px-3 py-2 text-xs font-bold focus:outline-none focus:border-[color:var(--color-coral)] bg-white">
+          <option value="high">💪 とても自信がある</option>
+          <option value="normal" selected>🙂 ふつう</option>
+          <option value="low">😓 自信がない</option>
+        </select>
+        <p class="text-[10px] text-[color:var(--color-ink-soft)] mt-1">
+          ※ この回答はアンケート用であり、公的基準に基づく限界重量の計算式には一切考慮されません。
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. キャラクター & 重量メーター -->
+  <section id="characterStage" class="card p-4 mb-4 state-a relative">
+    <p id="activeCarrierLabel" class="text-center text-xs font-bold text-[color:var(--color-ink-soft)] mb-2">持ち運び人 1 の非常持出袋</p>
+
+    <div class="flex flex-col items-center">
+      <!-- キャラクターピクトグラム -->
+      <svg id="character" viewBox="0 0 120 150" class="w-24">
+        <path d="M52 118 L48 145 M68 118 L72 145" stroke="var(--color-ink)" stroke-width="7" stroke-linecap="round"/>
+        <g id="backpackGroup">
+          <rect x="30" y="55" width="24" height="42" rx="9" fill="var(--color-coral)"/>
+          <rect x="36" y="50" width="12" height="12" rx="4" fill="var(--color-coral-dark)"/>
+        </g>
+        <path d="M60 70 L38 92" stroke="var(--color-ink)" stroke-width="7" stroke-linecap="round"/>
+        <path d="M60 70 L86 88" stroke="var(--color-ink)" stroke-width="7" stroke-linecap="round"/>
+        <path d="M60 60 C46 60 44 92 50 120 L70 120 C76 92 74 60 60 60 Z" fill="var(--color-ink)"/>
+        <circle cx="60" cy="38" r="20" fill="var(--color-ink)"/>
+        <!-- 表情 -->
+        <g class="face-a" fill="var(--color-sand)">
+          <circle cx="52" cy="36" r="2.4"/><circle cx="68" cy="36" r="2.4"/>
+          <path d="M51 45 Q60 51 69 45" stroke="var(--color-sand)" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+        </g>
+        <g class="face-b" fill="var(--color-sand)">
+          <path d="M48 34 L56 36" stroke="var(--color-sand)" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M72 34 L64 36" stroke="var(--color-sand)" stroke-width="2.2" stroke-linecap="round"/>
+          <circle cx="52" cy="40" r="2.2"/><circle cx="68" cy="40" r="2.2"/>
+          <path d="M52 48 Q60 44 68 48" stroke="var(--color-sand)" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+        </g>
+        <g class="face-c" fill="var(--color-sand)">
+          <path d="M47 32 L57 37" stroke="var(--color-sand)" stroke-width="2.4" stroke-linecap="round"/>
+          <path d="M73 32 L63 37" stroke="var(--color-sand)" stroke-width="2.4" stroke-linecap="round"/>
+          <circle cx="52" cy="41" r="2.6"/><circle cx="68" cy="41" r="2.6"/>
+          <path d="M52 50 Q60 45 68 50" stroke="var(--color-sand)" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+        </g>
+      </svg>
+
+      <!-- セリフ吹き出し -->
+      <div id="speechBubble" class="speech-bubble mt-2 w-full text-center text-xs font-bold leading-snug px-3 py-2.5 rounded-2xl border-2"
+           style="background:var(--color-green-bg); border-color:var(--color-green); color:var(--color-ink);">
+        まだまだ軽々持てそうです！必要なものは入っているかな？
+      </div>
+
+      <p class="text-center mt-2">
+        <span class="font-display font-black text-3xl" style="color:var(--color-ink);"><span id="gaugeTotalKg">0.00</span></span>
+        <span class="text-xs font-bold text-[color:var(--color-ink-soft)]"> kg / 合計重量</span>
+      </p>
+
+      <p class="text-xs mt-1 text-[color:var(--color-ink-soft)]">
+        公的基準の目安：適正 <span id="thresholdProperText" class="font-bold">—</span>kg ／ 限界 <span id="thresholdLimitText" class="font-bold">—</span>kg
+      </p>
+
+      <!-- 要求事項：ロジック表示ボタン -->
+      <button id="showLogicModalBtn" type="button" class="text-xs font-bold underline mt-2.5 text-[color:var(--color-coral-dark)] no-print">
+        💡 計算ロジック・根拠を見る
+      </button>
+
+      <!-- 重過量時の「中身を整理する」ボタン -->
+      <button id="sortModeBtn" type="button" class="btn-pop w-full py-3 text-xs text-white mt-4 hidden no-print" style="background:var(--color-red);">
+        🗂️ 重量オーバーです！中身を整理する（仕分けモード）
+      </button>
+    </div>
+  </section>
+
+  <!-- 4. アイテム選択エリア -->
+  <section class="card p-4 mb-4">
+    <h2 class="font-display font-bold text-sm mb-3">🎒 アイテムを選ぶ</h2>
+
+    <!-- 移動した優先順位レベルの定義 -->
+    <div class="mb-4 p-3 bg-slate-50 rounded-xl border border-[color:var(--color-line)]">
+      <p class="font-bold mb-2 text-xs">【アイテム優先順位レベル（1〜4）の定義】</p>
+      <div class="space-y-1.5 text-[11px]">
+        <p><b style="color:var(--color-red)">レベル1：生命維持</b> — 水・非常食・持病薬・乳幼児用品など命に直結するもの</p>
+        <p><b style="color:var(--color-coral-dark)">レベル2：身体保護・衛生</b> — 簡易トイレ・救急用品・防寒着・雨具など身体を守るもの</p>
+        <p><b style="color:var(--color-green)">レベル3：情報・安全</b> — スマホ・モバイルバッテリー・懐中電灯・貴重品・身分証明書など</p>
+        <p><b style="color:var(--color-ink-soft)">レベル4：QOL・快適性</b> — お菓子・枕・ゲームなど避難生活の質や心の健康を保つもの</p>
+      </div>
+    </div>
+
+    <!-- 特記事項に応じた「おすすめ表示」 -->
+    <div id="recommendSection" class="hidden mb-4">
+      <div class="p-3 rounded-2xl border-2 border-[color:var(--color-yellow)]" style="background: linear-gradient(135deg, var(--color-yellow-bg), #fff 70%);">
+        <p class="text-xs font-bold mb-2 flex items-center gap-1.5 text-[color:var(--color-ink)]">
+          🌟 チェック項目に基づくおすすめアイテム
+        </p>
+        <div id="recommendGrid" class="grid grid-cols-3 gap-2"></div>
+      </div>
+    </div>
+
+    <!-- ジャンル分けタブ（横いっぱい並び・折り返し設定） -->
+    <div id="itemTabsBar" class="flex flex-wrap gap-1.5 mb-3" role="tablist"></div>
+
+    <!-- アイテムグリッド -->
+    <div id="itemGridWrap">
+      <p class="text-[11px] text-[color:var(--color-ink-soft)] mb-2.5">「ℹ️」で理由を確認できます。</p>
+      <div id="itemGrid" class="grid grid-cols-3 gap-2"></div>
+    </div>
+
+    <!-- 5. 自由記述のメモ機能 -->
+    <div class="mt-5 pt-4 border-t border-[color:var(--color-line)]">
+      <label for="carrierMemo" class="text-xs font-bold text-[color:var(--color-ink)] block mb-1.5">
+        📝 自由メモ・連絡先欄（このリュックに関するメモ）
+      </label>
+      <textarea id="carrierMemo" rows="3" placeholder="例）持病の薬は上段ポーチ。避難先：〇〇小学校。緊急連絡先：090-xxxx-xxxx"
+        class="w-full border-2 border-[color:var(--color-line)] rounded-2xl p-2.5 text-xs focus:outline-none focus:border-[color:var(--color-coral)] leading-relaxed bg-white"></textarea>
+    </div>
+  </section>
+
+  <!-- 7. 完了ボタン -->
+  <button id="completeBtn" type="button" class="btn-pop w-full py-3.5 text-base text-white mb-8 no-print" style="background:var(--color-green);">
+    ✅ これで完了（サマリー表示・印刷）
+  </button>
+</div>
+
+<!-- ============================================================
+     モーダル群
+============================================================ -->
+<div id="logicModalOverlay" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 no-print" style="background:rgba(51,57,74,0.65);">
+  <div class="card w-full max-w-md p-5" style="max-height:92vh; overflow-y:auto;">
+    <h2 class="font-display text-lg font-black mb-3">💡 重量計算ロジック・根拠</h2>
+
+    <div class="space-y-3 text-xs leading-relaxed">
+      <div class="p-3 bg-slate-50 rounded-xl border border-[color:var(--color-line)]">
+        <p class="font-bold text-[color:var(--color-coral-dark)] mb-1">【公的エビデンス・参照出典】</p>
+        <p class="font-bold">・総務省消防庁 「防災マニュアル / 非常持出袋の準備」</p>
+        <p class="font-bold">・内閣府 「防災情報のページ」</p>
+        <p class="mt-1.5 text-[11px] text-[color:var(--color-ink-soft)]">
+          公的機関の指針では、徒歩避難時に移動を妨げない非常持出袋の重量目安として、<b>「成人男性：約15kg（体重の約15〜20%）」「成人女性：約10kg（体重の約10〜15%）」</b>を上限と定めています。
+        </p>
+      </div>
+
+      <div>
+        <p class="font-bold mb-1">【計算方法】</p>
+        <p class="text-[11px]">
+          本アプリでは独自掛け算を行わず、公的基準をダイレクトに適用しています。<br>
+          ・体重入力時：男性＝体重×15%（適正）/20%（限界）、女性＝体重×10%（適正）/15%（限界）<br>
+          ・未入力時：男性＝10kg/15kg、女性＝7kg/10kg、子ども＝3kg/5kg、高齢者＝5kg/8kg
+        </p>
+      </div>
+    </div>
+
+    <button id="logicModalCloseBtn" type="button" class="btn-pop w-full py-2.5 text-xs border-2 bg-white mt-4" style="border-color:var(--color-line);">
+      閉じる
+    </button>
+  </div>
+</div>
+
+<div id="itemInfoModalOverlay" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 no-print" style="background:rgba(51,57,74,0.65);">
+  <div class="card w-full max-w-sm p-5">
+    <p id="itemInfoLevelBadge" class="text-[10px] font-bold inline-block px-2.5 py-1 rounded-full text-white mb-2">レベル1：生命維持</p>
+    <h3 id="itemInfoName" class="font-display text-lg font-black mb-1">水（2L）</h3>
+    <p id="itemInfoWeight" class="text-xs text-[color:var(--color-ink-soft)] mb-3">2,000g</p>
+    <p id="itemInfoDesc" class="text-xs leading-relaxed mb-4">説明文</p>
+    <button id="itemInfoCloseBtn" type="button" class="btn-pop w-full py-2.5 text-xs border-2 bg-white" style="border-color:var(--color-line);">閉じる</button>
+  </div>
+</div>
+
+<div id="sortModalOverlay" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 no-print" style="background:rgba(51,57,74,0.65);">
+  <div class="card w-full max-w-md p-5" style="max-height:92vh; overflow-y:auto;">
+    <h2 class="font-display text-lg font-black mb-1">🗂️ 中身を整理する（仕分けモード）</h2>
+    <p class="text-xs text-[color:var(--color-ink-soft)] mb-4 leading-relaxed">
+      重量オーバーです。各アイテムの重要度を考えて「絶対に持っていく」「できれば持っていく」「自宅に保管」へ分類しましょう。
+    </p>
+
+    <div id="sortItemList" class="space-y-2 mb-4"></div>
+
+    <div class="p-3 bg-slate-50 rounded-xl mb-4 flex items-center justify-between text-xs font-bold">
+      <span>「絶対に持っていく」合計重量</span>
+      <span id="sortPreviewWeight" class="font-display text-base">0.00 kg</span>
+    </div>
+
+    <div class="flex gap-2">
+      <button id="sortCancelBtn" type="button" class="btn-pop flex-1 py-2.5 text-xs border-2 bg-white" style="border-color:var(--color-line);">キャンセル</button>
+      <button id="sortConfirmBtn" type="button" class="btn-pop flex-1 py-2.5 text-xs text-white" style="background:var(--color-coral);">仕分けを適用</button>
+    </div>
+  </div>
+</div>
+
+<div id="substituteModalOverlay" class="fixed inset-0 z-[60] hidden flex items-center justify-center p-4 no-print" style="background:rgba(51,57,74,0.75);">
+  <div class="card w-full max-w-sm p-5">
+    <p class="text-xs font-bold mb-2" style="color:var(--color-red);">⚠️ 重要な防災アイテムです</p>
+    <p id="substituteMessage" class="text-xs leading-relaxed mb-4">—</p>
+    <div class="space-y-2">
+      <button id="substituteAcceptBtn" type="button" class="btn-pop w-full py-2.5 text-xs text-white hidden" style="background:var(--color-coral);">代替品（軽量版）に変更する</button>
+      <button id="substituteHomeBtn" type="button" class="btn-pop w-full py-2.5 text-xs border-2 bg-white" style="border-color:var(--color-line);">それでも自宅保管にする</button>
+      <button id="substituteCancelBtn" type="button" class="btn-pop w-full py-2 text-xs text-[color:var(--color-ink-soft)]">キャンセル（持っていく）</button>
+    </div>
+  </div>
+</div>
+
+<div id="completeModalOverlay" class="fixed inset-0 z-50 hidden flex items-center justify-center p-4 no-print" style="background:rgba(51,57,74,0.65);">
+  <div class="card w-full max-w-md p-5" style="max-height:92vh; overflow-y:auto;">
+    <p class="text-xs font-bold tracking-widest text-[color:var(--color-coral-dark)] mb-1">準備完了サマリー</p>
+    <h2 class="font-display text-lg font-black mb-3">防災リュックチェック結果</h2>
+
+    <div id="completeSummary" class="space-y-3 mb-4 text-xs"></div>
+
+    <div class="p-3 bg-amber-50 border border-amber-200 rounded-2xl mb-4">
+      <p class="text-xs font-bold text-amber-900 mb-2">💡 今回選ばなかったアイテムのワンポイント解説（気づき）</p>
+      <div id="completeTips" class="space-y-2 text-[11px] text-amber-950"></div>
+    </div>
+
+    <div class="flex gap-2">
+      <button id="printResultBtn" type="button" class="btn-pop flex-1 py-3 text-xs border-2 bg-white" style="border-color:var(--color-line);">🖨️ 印刷する / PDF保存</button>
+      <button id="completeCloseBtn" type="button" class="btn-pop flex-1 py-3 text-xs text-white" style="background:var(--color-coral);">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<div id="printArea" class="hidden"></div>
+
+<!-- ============================================================
+     JavaScript ロジック部
+============================================================ -->
+<script>
+'use strict';
+
+const RAW_ITEMS = [
+  // 食料・飲料
+  { name: '水（2L）', weightG: 2000, icon: '🚰', genre: 'food', level: 1, desc: '生命維持に不可欠な基本の飲料水です（1人1日3Lが目安）。' },
+  { name: '水（500ml）', weightG: 500, icon: '🚰', genre: 'food', level: 1, desc: '持ち歩きやすく小分けして飲みやすいペットボトル水です。' },
+  { name: '非常食', weightG: 200, icon: '🥫', genre: 'food', level: 1, desc: 'アルファ米や缶詰等、調理不要で食べられるエネルギー源です。' },
+  { name: 'お菓子', weightG: 100, icon: '🍬', genre: 'food', level: 4, desc: '避難生活のストレスを和らげ、手軽にカロリー補給できます。' },
+  { name: '離乳食', weightG: 150, icon: '🍼', genre: 'food', level: 1, desc: '乳幼児の健やかな成長と生命維持に必須のベビーフードです。' },
+  { name: '粉ミルク・液体ミルク', weightG: 200, icon: '🍼', genre: 'food', level: 1, desc: '水や熱源が制限される環境でも授乳できる栄養源です。' },
+  { name: '介護食', weightG: 200, icon: '🥣', genre: 'food', level: 1, desc: '咀嚼・嚥下機能に合わせた高齢者・要介護者用の安心食事です。' },
+  // 衛生・日用品
+  { name: '簡易トイレ', weightG: 50, icon: '🚽', genre: 'hygiene', level: 2, desc: '断水時に最も困る排泄問題を解決し、衛生を保持します。' },
+  { name: 'トイレットペーパー', weightG: 150, icon: '🧻', genre: 'hygiene', level: 2, desc: 'トイレや拭き取り等多用途に役立つ衛生の基本品です。' },
+  { name: 'ティッシュ', weightG: 150, icon: '🤧', genre: 'hygiene', level: 4, desc: '汚れ拭きや鼻かみ等、日常的な衛生を保ちます。' },
+  { name: 'ウエットティッシュ', weightG: 80, icon: '🧻', genre: 'hygiene', level: 2, desc: '水がない環境で手や体を清潔に保ち感染症を防ぎます。' },
+  { name: 'おしりふき', weightG: 80, icon: '🧻', genre: 'hygiene', level: 2, desc: '乳幼児や高齢者のデリケートな皮膚を優しく保ちます。' },
+  { name: 'ラップ', weightG: 100, icon: '🌯', genre: 'hygiene', level: 2, desc: '食器にかぶせて洗剤を節約したり、防寒や怪我の保護にも便利です。' },
+  { name: 'ポリ袋', weightG: 30, icon: '🛍️', genre: 'hygiene', level: 2, desc: 'ゴミ密閉、集水、手袋代わり等アイデア次第で多様に使えます。' },
+  { name: '中身の見えないごみ袋', weightG: 30, icon: '🛍️', genre: 'hygiene', level: 2, desc: '使用済みトイレや生理用品を隠して捨てられるプライバシー袋です。' },
+  { name: '洗面用具', weightG: 150, icon: '🧴', genre: 'hygiene', level: 4, desc: '洗顔や整髪で避難生活の身だしなみと気持ちを整えます。' },
+  { name: '歯ブラシ・歯磨き粉', weightG: 50, icon: '🪥', genre: 'hygiene', level: 4, desc: '口腔ケアで誤嚥性肺炎などの感染症を予防します。' },
+  { name: '石けん・ハンドソープ', weightG: 50, icon: '🧼', genre: 'hygiene', level: 2, desc: '手洗いでウイルス感染症を予防する基本品です。' },
+  { name: 'タオル', weightG: 150, icon: '🧺', genre: 'hygiene', level: 2, desc: '拭き取り、防寒、怪我の止血など多目的に使える万能品です。' },
+  { name: '生理用品', weightG: 100, icon: '🩹', genre: 'women', level: 1, desc: '女性の身体の健康と衛生を守る必須アイテムです。' },
+  { name: 'おりものシート', weightG: 30, icon: '🩹', genre: 'women', level: 2, desc: '洗濯できない環境で下着を清潔に保つ補助用品です。' },
+  { name: 'サニタリーショーツ', weightG: 50, icon: '🩲', genre: 'women', level: 2, desc: '漏れを防ぎ避難先で安心して過ごすための専用下着です。' },
+  { name: 'スキンケア用品', weightG: 100, icon: '🧴', genre: 'women', level: 4, desc: '乾燥やストレスによる肌トラブルを低減します。' },
+  { name: '水のいらないシャンプー', weightG: 100, icon: '🧴', genre: 'hygiene', level: 4, desc: '洗髪できない環境でも頭皮の不快感を軽減します。' },
+  { name: 'マスク', weightG: 20, icon: '😷', genre: 'hygiene', level: 2, desc: '避難所の粉じん防止や集団感染予防に必須です。' },
+  { name: '消毒用アルコール', weightG: 100, icon: '🧴', genre: 'hygiene', level: 2, desc: '手洗いができない場所で手指や物品を消毒できます。' },
+  { name: '携帯用お尻洗浄機', weightG: 100, icon: '🚿', genre: 'hygiene', level: 2, desc: 'お尻トラブルを防ぎ清潔を保てる便利品です。' },
+  // 救急・安全
+  { name: '救急セット', weightG: 150, icon: '🩹', genre: 'safety', level: 1, desc: '怪我の応急手当を行い悪化を防ぐ重要キットです。' },
+  { name: '薬', weightG: 100, icon: '💊', genre: 'safety', level: 1, desc: '持病の服用薬や常備薬等、命と健康を守る最優先品です。' },
+  { name: 'おくすり手帳のコピー', weightG: 30, icon: '📓', genre: 'safety', level: 1, desc: '避難先で正しい処方を受けるための重要な情報です。' },
+  { name: '絆創膏などの衛生用品', weightG: 50, icon: '🩹', genre: 'safety', level: 2, desc: '擦り傷や切り傷の応急処置に役立ちます。' },
+  { name: '体温計', weightG: 50, icon: '🌡️', genre: 'safety', level: 2, desc: '体調変化や発熱を迅速に察知するための計測機器です。' },
+  { name: 'ヘルメット・防災ずきん', weightG: 350, icon: '⛑️', genre: 'safety', level: 2, desc: '落下物や転倒から頭部を厳重に保護します。' },
+  { name: '笛', weightG: 20, icon: '📯', genre: 'safety', level: 3, desc: '瓦礫下の閉じ込め時に少ない力で存在を知らせます。' },
+  { name: '防犯ブザー', weightG: 30, icon: '🔔', genre: 'safety', level: 3, desc: '避難所や夜間の防犯・安全確保に効果的です。' },
+  { name: '懐中電灯', weightG: 300, icon: '🔦', genre: 'safety', level: 3, desc: '停電時や夜間避難の安全な視界を確保します。' },
+  { name: 'ネックライト', weightG: 50, icon: '💡', genre: 'safety', level: 3, desc: '両手を空けたまま足元を照らせる避難用ライトです。' },
+  { name: '軍手', weightG: 50, icon: '🧤', genre: 'safety', level: 2, desc: '瓦礫撤去や作業時のケガ・火傷を防止します。' },
+  { name: '使い捨てカイロ', weightG: 30, icon: '🔥', genre: 'safety', level: 2, desc: '身体を温め低体温症のリスクを下げます。' },
+  // 貴重品・情報
+  { name: 'スマートフォン', weightG: 180, icon: '📱', genre: 'valuables', level: 3, desc: '安否確認や最新災害情報の収集に不可欠な端末です。' },
+  { name: 'モバイルバッテリー', weightG: 200, icon: '🔋', genre: 'valuables', level: 3, desc: 'スマホの充電切れを防ぎ情報網を保ちます。' },
+  { name: 'ラジオ', weightG: 250, icon: '📻', genre: 'valuables', level: 3, desc: '停電・通信障害時でも公的情報を直接受信できます。' },
+  { name: '乾電池', weightG: 100, icon: '🔋', genre: 'valuables', level: 3, desc: '懐中電灯やラジオの予備電源として重宝します。' },
+  { name: '現金', weightG: 50, icon: '💰', genre: 'valuables', level: 3, desc: '停電や電子決済不能時に小銭を含め不可欠です。' },
+  { name: '通帳', weightG: 20, icon: '📔', genre: 'valuables', level: 3, desc: '被災後の再建手続きや資金引き出しに使用します。' },
+  { name: 'パスポート', weightG: 40, icon: '🛂', genre: 'valuables', level: 3, desc: '身元証明書として活用できる公的書類です。' },
+  { name: '運転免許証', weightG: 10, icon: '🪪', genre: 'valuables', level: 3, desc: '本人確認や車両運転に必須の証明書です。' },
+  { name: 'マイナンバーカード', weightG: 10, icon: '🪪', genre: 'valuables', level: 3, desc: '避難所での本人確認や各種支援申請に活用できます。' },
+  { name: '健康保険証', weightG: 10, icon: '🪪', genre: 'valuables', level: 3, desc: '避難先での医療機関受診に不可欠です。' },
+  { name: '病院の診察券', weightG: 10, icon: '🪪', genre: 'valuables', level: 3, desc: 'かかりつけ医や通院履歴の証明に役立ちます。' },
+  { name: '筆記用具', weightG: 50, icon: '✏️', genre: 'valuables', level: 3, desc: 'メモの残し書きや各種申請用紙の記入に使います。' },
+  // 衣類・寝具等
+  { name: '着替え', weightG: 300, icon: '👕', genre: 'clothing', level: 2, desc: '雨や汗での濡れによる体温低下を防ぎ衛生を守ります。' },
+  { name: '防寒着', weightG: 400, icon: '🧥', genre: 'clothing', level: 2, desc: '夜間や寒冷時の体温保持に役立つ衣類です。' },
+  { name: '雨具', weightG: 200, icon: '☔', genre: 'clothing', level: 2, desc: '雨に濡れて低体温症になる危険を回避します。' },
+  { name: '毛布', weightG: 600, icon: '🛏️', genre: 'clothing', level: 2, desc: '避難所での防寒やクッションとして使えます。' },
+  { name: 'アルミシート', weightG: 50, icon: '🛡️', genre: 'clothing', level: 2, desc: '軽量小型ながら高い保温効果を発揮します。' },
+  { name: '紐なしのズック靴', weightG: 300, icon: '👟', genre: 'clothing', level: 2, desc: '履きやすくガラス片から足を守る移動靴です。' },
+  { name: 'こどもの靴', weightG: 200, icon: '👟', genre: 'kids', level: 2, desc: 'お子様が瓦礫の上を安全に歩くための靴です。' },
+  { name: 'スリッパ', weightG: 100, icon: '🩴', genre: 'clothing', level: 2, desc: '避難所内での歩行や怪我防止に役立ちます。' },
+  { name: '枕・クッション', weightG: 200, icon: '🛋️', genre: 'clothing', level: 4, desc: '固い床での睡眠を助け疲労軽減につながります。' },
+  // こども用
+  { name: 'おむつ', weightG: 80, icon: '👶', genre: 'kids', level: 1, desc: '乳幼児の衛生と肌トラブル防止の必需品です。' },
+  { name: 'こども用紙オムツ', weightG: 80, icon: '👶', genre: 'kids', level: 1, desc: 'お子様の清潔を保つ紙おむつです。' },
+  { name: '使い捨て哺乳瓶', weightG: 50, icon: '🍼', genre: 'kids', level: 1, desc: '洗えない避難所でも衛生的に授乳できます。' },
+  { name: '携帯カトラリー', weightG: 30, icon: '🍴', genre: 'kids', level: 4, desc: 'お子様が慣れたスプーンで安心して食事できます。' },
+  { name: '抱っこひも', weightG: 300, icon: '🧑‍🍼', genre: 'kids', level: 2, desc: '両手を空けて安全に移動するための具具です。' },
+  // 高齢者用
+  { name: '大人用紙パンツ', weightG: 100, icon: '🧷', genre: 'elderly', level: 1, desc: 'トイレ事情が困難な避難所での安心アイテムです。' },
+  { name: '吸水パッド', weightG: 50, icon: '🩹', genre: 'women', level: 1, desc: '衛生を保持し快適に過ごすためのパッドです。' },
+  { name: '眼鏡', weightG: 30, icon: '👓', genre: 'elderly', level: 1, desc: '視力を確保し避難時の安全な移動を支えます。' },
+  { name: 'コンタクトレンズ', weightG: 10, icon: '👁️', genre: 'elderly', level: 1, desc: '予備のコンタクト（保存液も一緒に）です。' },
+  { name: '補聴器', weightG: 20, icon: '👂', genre: 'elderly', level: 1, desc: 'アナウンスや指示を聞き取るための重要機器です。' },
+  { name: '杖', weightG: 300, icon: '🦯', genre: 'elderly', level: 1, desc: '悪路での転倒を防ぎ歩行を補助します。' },
+  { name: '入れ歯・入れ歯用洗浄液', weightG: 50, icon: '🦷', genre: 'elderly', level: 1, desc: 'しっかり食事を摂り栄養を維持するための必須品です。' },
+  { name: 'デリケートゾーンの洗浄剤', weightG: 50, icon: '🧴', genre: 'women', level: 2, desc: '入浴できない環境での痒み・感染を防止します。' },
+  // その他
+  { name: '給水袋', weightG: 50, icon: '💧', genre: 'other', level: 2, desc: '給水拠点から水を持って帰るための袋です。' },
+  { name: 'ライター・マッチ', weightG: 30, icon: '🔥', genre: 'other', level: 3, desc: '暖を取る火種や非常用の着火道具です。' },
+  { name: '裁縫セット', weightG: 50, icon: '🧵', genre: 'other', level: 4, desc: '破れた衣類やリュックの補修に使います。' },
+  { name: '筋トレグッズ', weightG: 500, icon: '🏋️', genre: 'other', level: 4, desc: '避難所での運動不足解消に活用できます。' },
+  { name: 'イヤホン', weightG: 50, icon: '🎧', genre: 'other', level: 4, desc: '周りに配慮しながらラジオ等の情報を聞けます。' },
+  { name: 'ゲーム', weightG: 200, icon: '🎮', genre: 'other', level: 4, desc: 'お子様のストレスを軽減する気分転換品です。' },
+  { name: 'パソコン', weightG: 1500, icon: '💻', genre: 'other', level: 4, desc: '情報収集や重要なデータ作業用です。' },
+  { name: 'トランプ', weightG: 100, icon: '🃏', genre: 'other', level: 4, desc: '周囲とのコミュニケーションや気晴らしに役立ちます。' },
+  { name: 'テント', weightG: 2000, icon: '⛺', genre: 'other', level: 2, desc: '屋外避難でのプライバシーと防寒を確保します。' },
+  { name: 'その他', weightG: 100, icon: '📦', genre: 'other', level: 4, desc: '自分に必要な固有の持出アイテムです。' },
+];
+
+const GENRES = [
+  { key: 'food', label: '食料・飲料', emoji: '🍙' },
+  { key: 'hygiene', label: '衛生・日用品', emoji: '🧻' },
+  { key: 'safety', label: '救急・安全', emoji: '⛑️' },
+  { key: 'valuables', label: '貴重品・情報', emoji: '💳' },
+  { key: 'clothing', label: '衣類', emoji: '🧥' },
+  { key: 'kids', label: 'こども用', emoji: '🧒' },
+  { key: 'women', label: '女性用', emoji: '🌸' },
+  { key: 'elderly', label: '高齢者用', emoji: '🧓' },
+  { key: 'other', label: 'その他', emoji: '📦' },
+];
+
+const SUBSTITUTE_MAP = {
+  '水（2L）': { name: '水（500ml）', weightG: 500, icon: '🚰' },
+  '毛布': { name: 'アルミシート', weightG: 50, icon: '🛡️' },
+  '防寒着': { name: '使い捨てカイロ', weightG: 30, icon: '🔥' },
+  'テント': { name: 'アルミシート', weightG: 50, icon: '🛡️' },
+};
+
+const state = {
+  disasterType: 'outdoor',
+  specialNotes: { infant: false, elderly: false, chronic: false, pet: false, allergy: false },
+  carriers: [],
+  activeCarrierIndex: 0,
+  activeGenre: 'food',
+  sortAssignments: {},
+  pendingSubstitute: null,
+};
+
+function calculateEvidenceThresholds(profile) {
+  const { age, gender, weightKg } = profile;
+  if (weightKg && weightKg > 0) {
+    if (gender === 'female') {
+      const properKg = Math.round(weightKg * 0.10 * 10) / 10;
+      const limitKg = Math.round(weightKg * 0.15 * 10) / 10;
+      return { properKg, limitKg: Math.max(limitKg, properKg + 0.5) };
+    } else {
+      const properKg = Math.round(weightKg * 0.15 * 10) / 10;
+      const limitKg = Math.round(weightKg * 0.20 * 10) / 10;
+      return { properKg, limitKg: Math.max(limitKg, properKg + 0.5) };
+    }
+  }
+  if (age === 'child') return { properKg: 3.0, limitKg: 5.0 };
+  if (age === 'elderly') return { properKg: 5.0, limitKg: 8.0 };
+  if (gender === 'female') return { properKg: 7.0, limitKg: 10.0 };
+  return { properKg: 10.0, limitKg: 15.0 };
+}
+
+const $ = (id) => document.getElementById(id);
+
+window.addEventListener('DOMContentLoaded', () => {
+  setupEventListeners();
+  renderGenreTabs();
+  setupStickyHeaderScroll();
+});
+
+function setupStickyHeaderScroll() {
+  const stickyHeader = $('stickyHeader');
+  const characterStage = $('characterStage');
+
+  window.addEventListener('scroll', () => {
+    if (!characterStage) return;
+    const rect = characterStage.getBoundingClientRect();
+    
+    if (rect.bottom < 0) {
+      stickyHeader.classList.remove('-translate-y-full');
+    } else {
+      stickyHeader.classList.add('-translate-y-full');
+    }
+  });
+}
+
+function setupEventListeners() {
+  $('startAppBtn').addEventListener('click', () => {
+    const count = parseInt($('carrierCountSelect').value, 10);
+    state.specialNotes = {
+      infant: $('noteInfant').checked,
+      elderly: $('noteElderly').checked,
+      chronic: $('noteChronic').checked,
+      pet: $('notePet').checked,
+      allergy: $('noteAllergy').checked,
+    };
+    state.carriers = [];
+    for (let i = 0; i < count; i++) {
+      state.carriers.push({
+        id: i,
+        name: `持ち運び人 ${i + 1}`,
+        profile: { age: 'adult', gender: i % 2 === 0 ? 'male' : 'female', weightKg: '' },
+        muscleConfidence: 'normal',
+        items: [],
+        memo: '',
+      });
+    }
+    $('familyModalOverlay').classList.add('hidden');
+    renderCarrierTabs();
+    updateActiveCarrierUI();
+    renderRecommendedItems();
+  });
+
+  document.querySelectorAll('input[name="disasterType"]').forEach(radio => {
+    radio.addEventListener('change', (e) => {
+      state.disasterType = e.target.value;
+      const banner = $('tsunamiAdviceBanner');
+      if (state.disasterType === 'tsunami') {
+        banner.classList.remove('hidden');
+      } else {
+        banner.classList.add('hidden');
+      }
+      updateActiveCarrierUI();
+    });
+  });
+
+  document.querySelectorAll('#ageGroup .pill').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      const carrier = getActiveCarrier();
+      if (!carrier) return;
+      carrier.profile.age = e.currentTarget.dataset.age;
+      updateProfilePills('#ageGroup', carrier.profile.age);
+      updateActiveCarrierUI();
+    });
+  });
+
+  document.querySelectorAll('#genderGroup .pill').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      const carrier = getActiveCarrier();
+      if (!carrier) return;
+      carrier.profile.gender = e.currentTarget.dataset.gender;
+      updateProfilePills('#genderGroup', carrier.profile.gender);
+      updateActiveCarrierUI();
+    });
+  });
+
+  $('weightInput').addEventListener('input', (e) => {
+    const carrier = getActiveCarrier();
+    if (!carrier) return;
+    const val = parseFloat(e.target.value);
+    carrier.profile.weightKg = isNaN(val) ? '' : val;
+    updateActiveCarrierUI();
+  });
+
+  $('carrierMemo').addEventListener('input', (e) => {
+    const carrier = getActiveCarrier();
+    if (carrier) carrier.memo = e.target.value;
+  });
+
+  $('showLogicModalBtn').addEventListener('click', () => $('logicModalOverlay').classList.remove('hidden'));
+  $('logicModalCloseBtn').addEventListener('click', () => $('logicModalOverlay').classList.add('hidden'));
+  $('itemInfoCloseBtn').addEventListener('click', () => $('itemInfoModalOverlay').classList.add('hidden'));
+
+  $('sortModeBtn').addEventListener('click', openSortModal);
+  $('sortCancelBtn').addEventListener('click', () => $('sortModalOverlay').classList.add('hidden'));
+  $('sortConfirmBtn').addEventListener('click', applySortAssignments);
+
+  $('substituteHomeBtn').addEventListener('click', () => {
+    if (state.pendingSubstitute) {
+      state.sortAssignments[state.pendingSubstitute.uid] = 'home';
+      state.pendingSubstitute = null;
+      $('substituteModalOverlay').classList.add('hidden');
+      renderSortItemList();
+    }
+  });
+  $('substituteCancelBtn').addEventListener('click', () => {
+    state.pendingSubstitute = null;
+    $('substituteModalOverlay').classList.add('hidden');
+    renderSortItemList();
+  });
+  $('substituteAcceptBtn').addEventListener('click', () => {
+    if (state.pendingSubstitute) {
+      const carrier = getActiveCarrier();
+      const sub = SUBSTITUTE_MAP[state.pendingSubstitute.item.name];
+      if (carrier && sub) {
+        carrier.items = carrier.items.filter(it => it.uid !== state.pendingSubstitute.uid);
+        carrier.items.push({
+          uid: 'sub-' + Date.now(),
+          name: sub.name,
+          weightG: sub.weightG,
+          icon: sub.icon,
+          level: 2,
+          desc: '軽量な代替アイテムです。',
+        });
+      }
+      state.pendingSubstitute = null;
+      $('substituteModalOverlay').classList.add('hidden');
+      $('sortModalOverlay').classList.add('hidden');
+      updateActiveCarrierUI();
+    }
+  });
+
+  $('completeBtn').addEventListener('click', openCompleteModal);
+  $('completeCloseBtn').addEventListener('click', () => $('completeModalOverlay').classList.add('hidden'));
+  $('printResultBtn').addEventListener('click', () => {
+    buildPrintArea();
+    window.print();
+  });
+}
+
+function getActiveCarrier() {
+  return state.carriers[state.activeCarrierIndex] || null;
+}
+
+function updateProfilePills(selector, activeValue) {
+  document.querySelectorAll(`${selector} .pill`).forEach(btn => {
+    const val = btn.dataset.age || btn.dataset.gender;
+    btn.classList.toggle('is-active', val === activeValue);
+  });
+}
+
+function renderCarrierTabs() {
+  const container = $('carrierTabs');
+  container.innerHTML = '';
+  state.carriers.forEach((c, idx) => {
+    const btn = document.createElement('button');
+    btn.className = `carrier-tab ${idx === state.activeCarrierIndex ? 'is-active' : ''}`;
+    btn.textContent = `🎒 ${c.name}`;
+    btn.addEventListener('click', () => {
+      state.activeCarrierIndex = idx;
+      renderCarrierTabs();
+      updateActiveCarrierUI();
+    });
+    container.appendChild(btn);
+  });
+}
+
+function updateActiveCarrierUI() {
+  const carrier = getActiveCarrier();
+  if (!carrier) return;
+
+  $('activeCarrierLabel').textContent = `${carrier.name} の非常持出袋`;
+  $('weightInput').value = carrier.profile.weightKg || '';
+  $('carrierMemo').value = carrier.memo || '';
+
+  updateProfilePills('#ageGroup', carrier.profile.age);
+  updateProfilePills('#genderGroup', carrier.profile.gender);
+
+  const thresholds = calculateEvidenceThresholds(carrier.profile);
+  $('thresholdProperText').textContent = thresholds.properKg.toFixed(1);
+  $('thresholdLimitText').textContent = thresholds.limitKg.toFixed(1);
+
+  const totalG = carrier.items.reduce((sum, item) => sum + item.weightG, 0);
+  const totalKg = totalG / 1000;
+  
+  $('gaugeTotalKg').textContent = totalKg.toFixed(2);
+
+  $('stickyCarrierName').textContent = carrier.name;
+  $('stickyTotalKg').textContent = totalKg.toFixed(2);
+
+  const stage = $('characterStage');
+  const bubble = $('speechBubble');
+  const stickyBadge = $('stickyStatusBadge');
+  stage.classList.remove('state-a', 'state-b', 'state-c');
+
+  if (totalKg <= thresholds.properKg) {
+    stage.classList.add('state-a');
+    bubble.textContent = 'まだまだ軽々持てそうです！必要なものは入っているかな？';
+    bubble.style.background = 'var(--color-green-bg)';
+    bubble.style.borderColor = 'var(--color-green)';
+    
+    stickyBadge.textContent = '適正';
+    stickyBadge.style.background = 'var(--color-green)';
+    $('stickyTotalKg').style.color = 'var(--color-ink)';
+  } else if (totalKg <= thresholds.limitKg) {
+    stage.classList.add('state-b');
+    bubble.textContent = 'ずっしりしてきました。歩きやすい適正重量の範囲内です。';
+    bubble.style.background = 'var(--color-yellow-bg)';
+    bubble.style.borderColor = 'var(--color-yellow)';
+    
+    stickyBadge.textContent = '注意';
+    stickyBadge.style.background = 'var(--color-yellow)';
+    $('stickyTotalKg').style.color = 'var(--color-ink)';
+  } else {
+    stage.classList.add('state-c');
+    bubble.textContent = 'かなり重いです！緊急避難時にすばやく逃げられない可能性があります。';
+    bubble.style.background = 'var(--color-red-bg)';
+    bubble.style.borderColor = 'var(--color-red)';
+    
+    stickyBadge.textContent = '超過';
+    stickyBadge.style.background = 'var(--color-red)';
+    $('stickyTotalKg').style.color = 'var(--color-red)';
+  }
+
+  $('sortModeBtn').classList.toggle('hidden', totalKg <= thresholds.limitKg);
+
+  renderItemGrid();
+}
+
+function renderGenreTabs() {
+  const container = $('itemTabsBar');
+  container.innerHTML = '';
+  GENRES.forEach(g => {
+    const btn = document.createElement('button');
+    btn.className = `tab-btn ${g.key === state.activeGenre ? 'is-active' : ''}`;
+    btn.textContent = `${g.emoji} ${g.label}`;
+    btn.addEventListener('click', () => {
+      state.activeGenre = g.key;
+      renderGenreTabs();
+      renderItemGrid();
+    });
+    container.appendChild(btn);
+  });
+}
+
+function renderItemGrid() {
+  const container = $('itemGrid');
+  container.innerHTML = '';
+  const items = RAW_ITEMS.filter(it => it.genre === state.activeGenre);
+  const carrier = getActiveCarrier();
+  if (!carrier) return;
+
+  const levelColors = { 1: 'var(--color-red)', 2: 'var(--color-coral-dark)', 3: 'var(--color-green)', 4: 'var(--color-ink-soft)' };
+
+  items.forEach(item => {
+    const count = carrier.items.filter(it => it.name === item.name).length;
+
+    const card = document.createElement('div');
+    card.className = 'item-card p-2.5 flex flex-col justify-between relative';
+
+    card.innerHTML = `
+      <span class="absolute top-1 left-1 text-[9px] font-bold px-1.5 py-0.5 rounded text-white" style="background:${levelColors[item.level] || 'var(--color-ink-soft)'}; z-index: 2;">Lv.${item.level}</span>
+      <span class="info-badge" title="理由を見る">ℹ</span>
+      <div class="text-center pt-3">
+        <span class="text-2xl">${item.icon}</span>
+        <p class="font-bold text-xs mt-1 leading-tight">${item.name}</p>
+        <p class="text-[10px] text-[color:var(--color-ink-soft)] mt-0.5">${item.weightG}g</p>
+      </div>
+      <div class="flex items-center justify-between border border-[color:var(--color-line)] rounded-lg mt-2 overflow-hidden bg-slate-50">
+        <button type="button" class="btn-minus flex-1 py-1 text-xs font-bold hover:bg-slate-200 text-[color:var(--color-ink)] ${count === 0 ? 'opacity-50 cursor-not-allowed' : ''}">－</button>
+        <span class="font-extrabold text-xs text-[color:var(--color-coral-dark)] px-2">${count}</span>
+        <button type="button" class="btn-plus flex-1 py-1 text-xs font-bold hover:bg-slate-200 text-[color:var(--color-ink)]">＋</button>
+      </div>
+    `;
+
+    card.querySelector('.info-badge').addEventListener('click', (e) => {
+      e.stopPropagation();
+      openItemInfoModal(item);
+    });
+
+    const btnMinus = card.querySelector('.btn-minus');
+    btnMinus.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (count > 0) {
+        const targetIndex = carrier.items.findIndex(it => it.name === item.name);
+        if (targetIndex !== -1) {
+          carrier.items.splice(targetIndex, 1);
+          updateActiveCarrierUI();
+        }
+      }
+    });
+
+    card.querySelector('.btn-plus').addEventListener('click', (e) => {
+      e.stopPropagation();
+      addItemToActiveCarrier(item);
+    });
+
+    container.appendChild(card);
+  });
+}
+
+function renderRecommendedItems() {
+  const container = $('recommendGrid');
+  container.innerHTML = '';
+  const notes = state.specialNotes;
+
+  const recNames = new Set();
+  if (notes.infant) ['粉ミルク・液体ミルク', '離乳食', 'おしりふき', 'こども用紙オムツ'].forEach(n => recNames.add(n));
+  if (notes.elderly) ['介護食', '大人用紙パンツ', 'おくすり手帳のコピー'].forEach(n => recNames.add(n));
+  if (notes.chronic) ['薬', 'おくすり手帳のコピー', '救急セット'].forEach(n => recNames.add(n));
+  if (notes.allergy) ['非常食', 'マスク', '薬'].forEach(n => recNames.add(n));
+
+  if (recNames.size === 0) {
+    $('recommendSection').classList.add('hidden');
+    return;
+  }
+
+  $('recommendSection').classList.remove('hidden');
+  const recItems = RAW_ITEMS.filter(it => recNames.has(it.name)).slice(0, 6);
+  const levelColors = { 1: 'var(--color-red)', 2: 'var(--color-coral-dark)', 3: 'var(--color-green)', 4: 'var(--color-ink-soft)' };
+
+  recItems.forEach(item => {
+    const card = document.createElement('div');
+    card.className = 'item-card p-2 text-center cursor-pointer relative';
+    card.innerHTML = `
+      <span class="absolute top-1 left-1 text-[8px] font-bold px-1.5 py-0.5 rounded text-white" style="background:${levelColors[item.level] || 'var(--color-ink-soft)'}; z-index: 2;">Lv.${item.level}</span>
+      <span class="text-xl pt-2 block">${item.icon}</span>
+      <p class="font-bold text-[11px] leading-tight mt-0.5">${item.name}</p>
+      <p class="text-[9px] text-[color:var(--color-ink-soft)]">${item.weightG}g</p>
+    `;
+    card.addEventListener('click', () => addItemToActiveCarrier(item));
+    container.appendChild(card);
+  });
+}
+
+function addItemToActiveCarrier(item) {
+  const carrier = getActiveCarrier();
+  if (!carrier) return;
+
+  carrier.items.push({
+    uid: 'item-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
+    ...item
+  });
+  updateActiveCarrierUI();
+}
+
+function openItemInfoModal(item) {
+  $('itemInfoName').textContent = item.name;
+  $('itemInfoWeight').textContent = `${item.weightG}g`;
+  $('itemInfoDesc').textContent = item.desc;
+
+  const badge = $('itemInfoLevelBadge');
+  const levelLabels = { 1: 'レベル1：生命維持', 2: 'レベル2：身体保護・衛生', 3: 'レベル3：情報・安全', 4: 'レベル4：QOL・快適性' };
+  const levelColors = { 1: 'var(--color-red)', 2: 'var(--color-coral-dark)', 3: 'var(--color-green)', 4: 'var(--color-ink-soft)' };
+
+  badge.textContent = levelLabels[item.level] || 'レベル4';
+  badge.style.background = levelColors[item.level] || 'var(--color-ink-soft)';
+
+  $('itemInfoModalOverlay').classList.remove('hidden');
+}
+
+function openSortModal() {
+  const carrier = getActiveCarrier();
+  if (!carrier) return;
+
+  state.sortAssignments = {};
+  carrier.items.forEach(it => { state.sortAssignments[it.uid] = 'keep'; });
+
+  renderSortItemList();
+  $('sortModalOverlay').classList.remove('hidden');
+}
+
+function renderSortItemList() {
+  const carrier = getActiveCarrier();
+  const container = $('sortItemList');
+  container.innerHTML = '';
+
+  let keepWeightG = 0;
+
+  carrier.items.forEach(item => {
+    const currentAssign = state.sortAssignments[item.uid] || 'keep';
+    if (currentAssign === 'keep') keepWeightG += item.weightG;
+
+    const row = document.createElement('div');
+    row.className = 'p-2.5 rounded-xl border border-[color:var(--color-line)] bg-white text-xs space-y-2';
+    row.innerHTML = `
+      <div class="flex items-center justify-between">
+        <span class="font-bold">${item.icon} ${item.name} (${item.weightG}g)</span>
+        <span class="text-[10px] px-2 py-0.5 rounded-full text-white" style="background:${item.level <= 2 ? 'var(--color-red)' : 'var(--color-ink-soft)'}">
+          Lv.${item.level}
+        </span>
+      </div>
+      <div class="grid grid-cols-3 gap-1 text-[11px]">
+        <button type="button" class="py-1 rounded-lg border font-bold ${currentAssign === 'keep' ? 'bg-emerald-500 text-white border-emerald-500' : 'bg-gray-50 border-gray-200'}" data-val="keep">絶対に持って行く</button>
+        <button type="button" class="py-1 rounded-lg border font-bold ${currentAssign === 'maybe' ? 'bg-amber-500 text-white border-amber-500' : 'bg-gray-50 border-gray-200'}" data-val="maybe">できれば</button>
+        <button type="button" class="py-1 rounded-lg border font-bold ${currentAssign === 'home' ? 'bg-rose-500 text-white border-rose-500' : 'bg-gray-50 border-gray-200'}" data-val="home">自宅保管</button>
+      </div>
+    `;
+
+    row.querySelectorAll('button').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        const val = e.currentTarget.dataset.val;
+        if (val === 'home' && (item.level === 1 || item.level === 2)) {
+          state.pendingSubstitute = { uid: item.uid, item };
+          openSubstituteModal(item);
+          return;
+        }
+        state.sortAssignments[item.uid] = val;
+        renderSortItemList();
+      });
+    });
+
+    container.appendChild(row);
+  });
+
+  $('sortPreviewWeight').textContent = `${(keepWeightG / 1000).toFixed(2)} kg`;
+}
+
+function openSubstituteModal(item) {
+  const sub = SUBSTITUTE_MAP[item.name];
+  const msg = $('substituteMessage');
+  const subBtn = $('substituteAcceptBtn');
+
+  if (sub) {
+    msg.textContent = `「${item.name}」は命や身体の保護に関わる重要アイテムです。外す代わりに、より軽量な「${sub.name}（${sub.weightG}g）」へ変更しますか？`;
+    subBtn.classList.remove('hidden');
+    subBtn.textContent = `「${sub.name} (${sub.weightG}g)」に変更する`;
+  } else {
+    msg.textContent = `「${item.name}」は災害時の身体保護や生命維持に強く推奨されるアイテムです。本当に自宅保管に設定しますか？`;
+    subBtn.classList.add('hidden');
+  }
+  $('substituteModalOverlay').classList.remove('hidden');
+}
+
+function applySortAssignments() {
+  const carrier = getActiveCarrier();
+  if (!carrier) return;
+  carrier.items = carrier.items.filter(it => state.sortAssignments[it.uid] === 'keep');
+  $('sortModalOverlay').classList.add('hidden');
+  updateActiveCarrierUI();
+}
+
+function openCompleteModal() {
+  const summary = $('completeSummary');
+  summary.innerHTML = '';
+
+  state.carriers.forEach(c => {
+    const totalG = c.items.reduce((s, it) => s + it.weightG, 0);
+    const thresholds = calculateEvidenceThresholds(c.profile);
+
+    const block = document.createElement('div');
+    block.className = 'p-3 rounded-xl border border-[color:var(--color-line)] bg-slate-50 space-y-1.5';
+    block.innerHTML = `
+      <div class="flex justify-between items-center font-bold text-sm border-b pb-1">
+        <span>🎒 ${c.name}</span>
+        <span>${(totalG / 1000).toFixed(2)} kg / 限界 ${thresholds.limitKg.toFixed(1)}kg</span>
+      </div>
+      <p class="text-[11px] font-bold text-[color:var(--color-ink-soft)]">持ち出し品 (${c.items.length}点):</p>
+      <p class="text-[11px] leading-relaxed">${c.items.map(i => i.name).join('、') || '（荷物なし）'}</p>
+      ${c.memo ? `<p class="text-[11px] bg-white p-2 rounded-lg border mt-1 font-bold">📝 メモ: ${c.memo}</p>` : ''}
+    `;
+    summary.appendChild(block);
+  });
+
+  const allSelectedNames = new Set();
+  state.carriers.forEach(c => c.items.forEach(i => allSelectedNames.add(i.name)));
+  const unselectedItems = RAW_ITEMS.filter(it => !allSelectedNames.has(it.name));
+
+  const shuffled = [...unselectedItems].sort(() => 0.5 - Math.random()).slice(0, 3);
+  const tipsContainer = $('completeTips');
+  tipsContainer.innerHTML = '';
+
+  shuffled.forEach(item => {
+    const tip = document.createElement('div');
+    tip.className = 'p-2 bg-white rounded-lg border border-amber-200';
+    tip.innerHTML = `<span class="font-bold">${item.icon} ${item.name}</span>：${item.desc}`;
+    tipsContainer.appendChild(tip);
+  });
+
+  $('completeModalOverlay').classList.remove('hidden');
+}
+
+function buildPrintArea() {
+  const printArea = $('printArea');
+  printArea.innerHTML = '';
+  const disasterLabels = { outdoor: '屋外避難（車中泊・テント等）', indoor: '屋内避難（避難所等）', tsunami: '緊急性の高い避難（津波等）' };
+
+  let html = `
+    <div style="font-family: sans-serif; padding: 10px;">
+      <h1 style="font-size: 20px; font-weight: bold; text-align: center; margin-bottom: 5px;">🎒 防災リュック準備完了シート</h1>
+      <p style="font-size: 12px; text-align: center; color: #666; margin-bottom: 15px;">作成日: ${new Date().toLocaleDateString('ja-JP')} | 想定避難: ${disasterLabels[state.disasterType]}</p>
+      <hr style="border: 1px solid #ccc; margin-bottom: 15px;">
+  `;
+
+  state.carriers.forEach(c => {
+    const totalG = c.items.reduce((s, it) => s + it.weightG, 0);
+    const thresholds = calculateEvidenceThresholds(c.profile);
+
+    html += `
+      <div style="margin-bottom: 20px; padding: 12px; border: 1px solid #000; border-radius: 8px;">
+        <h2 style="font-size: 16px; font-weight: bold; margin-bottom: 5px;">👤 ${c.name} （合計重量: ${(totalG / 1000).toFixed(2)} kg / 目安限界: ${thresholds.limitKg.toFixed(1)} kg）</h2>
+        <p style="font-size: 12px; margin-bottom: 8px;"><b>持ち出しアイテム一覧 (${c.items.length}点):</b></p>
+        <ul style="font-size: 11px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; padding-left: 15px; margin-bottom: 10px;">
+          ${c.items.map(i => `<li>${i.name} (${i.weightG}g)</li>`).join('')}
+        </ul>
+        ${c.memo ? `<div style="font-size: 11px; background: #f0f0f0; padding: 8px; border-radius: 4px;"><b>📝 自由メモ・緊急連絡先:</b><br>${c.memo.replace(/\n/g, '<br>')}</div>` : ''}
+      </div>
+    `;
+  });
+
+  html += `
+      <div style="margin-top: 20px; font-size: 10px; color: #666; text-align: center;">
+        出典・根拠: 総務省消防庁「防災マニュアル」 / 内閣府「防災情報のページ」
+      </div>
+    </div>
+  `;
+
+  printArea.innerHTML = html;
+}
+</script>
+</body>
+</html>
